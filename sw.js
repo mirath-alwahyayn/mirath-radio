@@ -1,6 +1,6 @@
 /* عامل الخدمة لإذاعة ميراث الوحيين: يفتح الإذاعة بلا إنترنت. لا يمس الصوت ولا البث. */
 var ROOT=new URL('./',self.location).pathname,SHELL='mirath-shell',MUTUN='mirath-mutun',MUSHAF='mirath-mushaf',FONTS='mirath-fonts';
-var CORE=['./','radio_data.json','manifest.webmanifest','icon-192.png','lib/hls.min.js'];
+var CORE=['./','radio_data.json','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(SHELL).then(function(c){return Promise.all(CORE.map(function(u){return c.add(new Request(u,{cache:'no-cache'}))}))}).then(function(){return self.skipWaiting()}));
 });
@@ -13,6 +13,19 @@ function net(e,key,ms){
   go.catch(function(){});
   var late=new Promise(function(res){setTimeout(function(){old(SHELL,key).then(res,function(){res()})},ms)});
   return Promise.race([go.catch(function(){return old(SHELL,key)}),late]).then(function(r){return r||go});
+}
+/* القوائم: المحفوظ فورًا، ثم يُسأل الموقع في الخلفية، فإن وجد أحدث منها حفظها وأخبر الصفحة */
+function tag(r){return r&&(r.headers.get('etag')||r.headers.get('last-modified'))||''}
+function swr(e,key){
+  return old(SHELL,key).then(function(o){
+    if(!o)return net(e,key,20000);
+    e.waitUntil(fetch(new Request(key,{cache:'no-cache'})).then(function(r){
+      if(!r||r.status!==200||(tag(r)&&tag(r)===tag(o)))return;
+      var n=!!tag(r);
+      return Promise.resolve(put(SHELL,key,r)).then(function(){if(n&&e.clientId)return self.clients.get(e.clientId).then(function(c){if(c)c.postMessage({rd:1})})});
+    }).catch(function(){}));
+    return o;
+  });
 }
 /* المحفوظ أولًا */
 function have(e,n){
@@ -32,6 +45,6 @@ self.addEventListener('fetch',function(e){
   if(p===''||p==='index.html')e.respondWith(net(e,ROOT,5000));
   else if(/^mutun\/[a-z]+\.json$/.test(p))e.respondWith(have(e,MUTUN));
   else if(/^mushaf\/\d{3}\.webp$/.test(p))e.respondWith(have(e,MUSHAF));
-  else if(p==='radio_data.json')e.respondWith(net(e,ROOT+p,20000));
+  else if(p==='radio_data.json')e.respondWith(swr(e,ROOT+p));
   else if(/^(manifest\.webmanifest|icon-[a-z0-9-]+\.png|lib\/[a-z.]+\.js)$/.test(p))e.respondWith(net(e,ROOT+p,4000));
 });
