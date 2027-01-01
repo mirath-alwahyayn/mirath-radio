@@ -36,15 +36,12 @@ function have(e,n){
 self.addEventListener('fetch',function(e){
   var q=e.request,u;if(q.method!=='GET'||q.headers.has('range'))return;
   try{u=new URL(q.url)}catch(x){return}
-  if(u.host==='fonts.gstatic.com'){e.respondWith(have(e,FONTS));return}
-  if(u.host==='fonts.googleapis.com'){
-    e.respondWith(fetch(q).then(function(r){var c=r.clone();e.waitUntil(caches.open(FONTS).then(function(k){return k.put(q.url,c)}).catch(function(){}));return r},function(err){return old(FONTS,q.url).then(function(y){if(y)return y;throw err})}));return;
-  }
   if(u.origin!==self.location.origin||u.pathname.indexOf(ROOT)!==0||q.cache==='no-store')return;
   var p=u.pathname.slice(ROOT.length);
   if(p===''||p==='index.html')e.respondWith(net(e,ROOT,5000));
   else if(/^mutun\/[a-z]+\.json$/.test(p))e.respondWith(have(e,MUTUN));
   else if(/^mushaf\/\d{3}\.webp$/.test(p))e.respondWith(have(e,MUSHAF));
-  else if(p==='radio_data.json')e.respondWith(swr(e,ROOT+p));
+  else if(/^fonts\/[a-z]+\.woff2$/.test(p))e.respondWith(have(e,FONTS));
+  else if(p==='radio_data.json'||p==='kutub.json')e.respondWith(swr(e,ROOT+p));
   else if(/^(manifest\.webmanifest|icon-[a-z0-9-]+\.png|lib\/[a-z.]+\.js)$/.test(p))e.respondWith(net(e,ROOT+p,4000));
 });
